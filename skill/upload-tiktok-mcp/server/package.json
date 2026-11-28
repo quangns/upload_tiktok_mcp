@@ -1,0 +1,17 @@
+{
+  "name": "tiktok-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP server đăng video TikTok bằng session trình duyệt, chạy headless trên server",
+  "bin": { "tiktok-mcp": "src/server.mjs" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "cli": "node src/cli.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "playwright-core": "^1.57.0",
+    "zod": "^3.25.0"
+  }
+}
