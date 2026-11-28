@@ -34,6 +34,20 @@ pnpm install
 Trong container không có init reap tiến trình mồ côi, nên bọc lệnh bằng một subreaper (ví dụ `tini` hoặc
 `reap-run`) để Chromium không để lại zombie.
 
+## Lấy phiên từ Brave/Chrome trên máy cá nhân
+
+Cookie Brave/Chrome trên macOS được mã hoá bằng khoá trong Keychain, không đọc được khi Mac khoá màn hình hoặc qua
+SSH. Chạy một lần trong Terminal lúc máy đang mở khoá:
+
+```bash
+python3 tools/export-brave-cookies.py --list-profiles
+python3 tools/export-brave-cookies.py --profile Default --out tiktok-cookies.json   # --browser chrome|edge
+node src/cli.mjs import --account shop --file tiktok-cookies.json && rm tiktok-cookies.json
+```
+
+Sau đó server tự giữ và làm mới phiên, không cần máy cá nhân nữa. TikTok trả `error_code: 13` nghĩa là cookie không
+có phiên hợp lệ (profile chưa đăng nhập hoặc sessionid đã bị huỷ).
+
 ## Tool MCP
 
 | Tool | Việc |

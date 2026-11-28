@@ -26,7 +26,9 @@ async function accountInfo(page) {
       const r = await fetch('/passport/web/account/info/?aid=1988', { credentials: 'include' });
       const j = await r.json();
       const d = j?.data || {};
-      return { username: d.username || null, nickname: d.screen_name || null, user_id: d.user_id_str || (d.user_id ? String(d.user_id) : null) };
+      const info = { username: d.username || null, nickname: d.screen_name || null, user_id: d.user_id_str || (d.user_id ? String(d.user_id) : null) };
+      if (d.error_code) info.error_code = d.error_code;
+      return info;
     } catch {
       return null;
     }
@@ -40,7 +42,11 @@ export async function checkSession(account) {
     const info = await accountInfo(page);
     const loggedIn = !/\/login/.test(page.url()) && Boolean(info?.username || info?.user_id);
     const r = { account, loggedIn, ...info, url: page.url() };
-    if (!loggedIn) r.debug = await dumpDebug(page, 'check-logged-out');
+    if (!loggedIn) {
+      // error_code 13 = cookie gửi lên không có phiên hợp lệ (chưa đăng nhập / sessionid đã bị huỷ).
+      r.hint = 'Session không còn hiệu lực. Đăng nhập lại bằng QR, hoặc export cookie từ profile trình duyệt ĐANG đăng nhập TikTok (tools/export-brave-cookies.py).';
+      r.debug = await dumpDebug(page, 'check-logged-out');
+    }
     return r;
   });
   // withPage đã ghi cookie mới; ghi thêm meta.

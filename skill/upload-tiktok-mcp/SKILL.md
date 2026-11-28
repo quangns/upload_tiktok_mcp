@@ -38,6 +38,17 @@ tool MCP, dùng CLI (mục cuối), nhớ bọc `reap-run`.
    Export (JSON hoặc Netscape). Hoặc DevTools → Application → Cookies → copy chuỗi `sessionid=...; sid_tt=...`.
 2. Người dùng upload file/paste nội dung → `tiktok_import_session {account, cookies | cookies_file}`.
    Tool tự kiểm tra; `check.loggedIn: true` là xong.
+**Cách C: lấy phiên từ Brave/Chrome trên Mac (khi người dùng muốn dùng đúng phiên trình duyệt của họ)**
+- Đọc thẳng cookie Brave từ xa thường hỏng: Brave mã hoá cookie bằng khoá Keychain "Brave Safe Storage", Keychain
+  từ chối khi Mac khoá màn hình hoặc lệnh chạy qua SSH/agent. Đừng thử lặp lại kiểu đó; cũng đừng dùng các profile
+  Brave automation (profile riêng, chưa đăng nhập → TikTok trả `error_code: 13`, không chứng minh profile thường mất phiên).
+- Cách làm: người dùng chạy **một lần** `scripts/export-brave-cookies.py` trong Terminal trên Mac lúc đang mở khoá
+  (`--list-profiles` để chọn profile, `--profile "Profile 1"`, `--browser chrome|edge`), bấm Allow Keychain,
+  rồi upload `tiktok-cookies.json` lên chat → `tiktok_import_session {account, cookies_file}` → xoá file trên Mac.
+  Sau đó server tự giữ/làm mới phiên, Mac khoá hay tắt không ảnh hưởng.
+- Script báo "không có cookie sessionid" = profile đó chưa đăng nhập TikTok.
+
+- `error_code: 13` trong kết quả check = cookie không còn phiên hợp lệ (chưa đăng nhập hoặc sessionid đã bị huỷ).
 - Phải có cookie `sessionid`. Cookie chỉ giữ trong `.data/sessions`, **không in ra chat**, không commit.
 - Sau khi import, người dùng **không bấm Đăng xuất** trên trình duyệt đó (đăng xuất sẽ huỷ session ở server).
 
