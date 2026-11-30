@@ -13,6 +13,7 @@ printf 'node_modules/\n.data/\n' > "$DEST/.gitignore"
 
 [ -x "$REAP" ] || echo "CẢNH BÁO: chưa có $REAP, tạo theo skill chromium-khong-zombie trước khi chạy." >&2
 [ -x "${CHROMIUM_PATH:-/usr/bin/chromium}" ] || echo "CẢNH BÁO: không thấy Chromium, đặt CHROMIUM_PATH." >&2
+command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || echo "CẢNH BÁO: thiếu ffmpeg/ffprobe (cần cho LIVE). Cài bản static (johnvansickle.com/ffmpeg) vào /opt/shared/ffmpeg rồi link vào /opt/shared/bin." >&2
 
 node - "$DEST" "$REAP" <<'JS'
 const fs = require('fs');

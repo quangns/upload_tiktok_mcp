@@ -75,7 +75,7 @@ export async function resolveVideo(video) {
   return { file, temp: false };
 }
 
-async function clickIfVisible(locator, timeout = 500) {
+export async function clickIfVisible(locator, timeout = 500) {
   try {
     if (await locator.first().isVisible({ timeout })) {
       await locator.first().click({ timeout: 3000 });
@@ -86,7 +86,7 @@ async function clickIfVisible(locator, timeout = 500) {
 }
 
 // Đóng các hộp thoại hướng dẫn / bản nháp cũ / gợi ý bật kiểm tra nội dung (chỉ trong dialog).
-async function dismissPopups(page) {
+export async function dismissPopups(page) {
   const dialog = page.locator('[role="dialog"], .TUXModal, .common-modal');
   const re = /^(Got it|Đã hiểu|Not now|Để sau|Discard|Hủy bỏ|Bỏ|Cancel|Hủy|Skip|Bỏ qua)$/i;
   for (let i = 0; i < 3; i++) {

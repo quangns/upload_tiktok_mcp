@@ -58,6 +58,21 @@ có phiên hợp lệ (profile chưa đăng nhập hoặc sessionid đã bị hu
 | `tiktok_post_video` | Đăng ngay (`dry_run` để xem trước) |
 | `tiktok_schedule_post` / `tiktok_list_scheduled` / `tiktok_cancel_scheduled` | Hẹn giờ |
 | `tiktok_run_due` / `tiktok_start_worker` / `tiktok_worker_status` | Worker đăng bài hẹn giờ |
+| `tiktok_live_stream_key` | Lấy server URL + stream key ở LIVE Producer |
+| `tiktok_live_start` / `tiktok_live_status` / `tiktok_live_stop` | Phát LIVE từ server (file/playlist/luồng), hẹn giờ, tự dừng |
+
+## LIVE
+
+Cần `ffmpeg`/`ffprobe` và tài khoản có quyền LIVE Producer (stream key). Runner nền chuẩn hoá video một lần
+(720x1280 hoặc 1280x720, 30fps, GOP 2s) rồi đẩy RTMP bằng `-c copy`; tự bấm Go LIVE/End LIVE trên
+`livecenter.tiktok.com/producer`. Nguồn có thể là URL rtmp/rtsp/srt/m3u8 để tiếp sóng.
+
+```bash
+node src/cli.mjs live-start --account shop --source a.mp4 --source b.mp4 --duration 60 --title "Live bán hàng"
+node src/cli.mjs lives --active
+node src/cli.mjs live-stop --id live-xxxx
+TIKTOK_LIVE_OUTPUT=/tmp/test.flv node src/cli.mjs live-start --account x --source a.mp4 --duration 0.2   # test offline
+```
 
 ## CLI
 

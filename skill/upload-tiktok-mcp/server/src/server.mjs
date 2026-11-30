@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { importSession, listAccounts, deleteSession, DATA_DIR, ensureDirs } from './session.mjs';
 import { checkSession, uploadVideo, qrPaths, readQrStatus } from './tiktok.mjs';
 import { schedulePost, listJobs, cancelJob, runDue, workerStatus } from './queue.mjs';
+import { getStreamKey, createLive, liveStatus, listLives, requestStop } from './live.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAP_RUN = process.env.REAP_RUN || '/workspace/.toolchain/bin/reap-run';
@@ -139,6 +140,47 @@ tool('tiktok_start_worker', 'Khởi động worker nền (bọc reap-run) để 
     await new Promise((r) => setTimeout(r, 1500));
     return { started: true, launcherPid, log: path.join(DATA_DIR, 'worker.log'), ...workerStatus() };
   });
+
+tool('tiktok_live_stream_key',
+  'Lấy server URL + stream key ở TikTok LIVE Producer bằng session đã lưu (key được lưu trên server, trả về dạng che). Tài khoản phải có quyền LIVE Producer.',
+  { account, title: z.string().optional() },
+  async (a) => getStreamKey(a.account, { title: a.title }));
+
+tool('tiktok_live_start',
+  'Phát TikTok LIVE từ server bằng ffmpeg: nguồn là file video, playlist nhiều file, hoặc URL luồng (rtmp/rtsp/srt/m3u8/http). Tự lấy stream key, bấm Go LIVE, dừng khi hết duration_minutes và bấm End LIVE. start_at để hẹn giờ. Chạy nền, máy người dùng tắt vẫn live.',
+  {
+    account,
+    source: z.union([z.string(), z.array(z.string()).min(1)]).describe('File, mảng file (playlist) hoặc URL luồng'),
+    loop: z.boolean().optional().describe('Lặp file/playlist (mặc định true)'),
+    duration_minutes: z.number().positive().optional().describe('Tự dừng sau N phút; bỏ trống = tới khi gọi tiktok_live_stop'),
+    start_at: z.string().optional().describe('Hẹn giờ ISO 8601; bỏ trống = phát ngay'),
+    orientation: z.enum(['portrait', 'landscape']).optional().describe('Mặc định portrait 720x1280'),
+    title: z.string().optional().describe('Tiêu đề LIVE (≤32 ký tự)'),
+    go_live: z.boolean().optional().describe('Tự bấm Go LIVE/End LIVE ở Producer (mặc định true)'),
+    rtmp_url: z.string().optional().describe('Push URL đầy đủ rtmp(s)://server/key nếu đã có sẵn (bỏ qua bước lấy key)'),
+    video_bitrate_kbps: z.number().int().min(500).max(8000).optional(),
+  },
+  async (a) => {
+    const job = createLive({
+      account: a.account, source: a.source, loop: a.loop, durationMinutes: a.duration_minutes, startAt: a.start_at,
+      orientation: a.orientation, title: a.title, goLive: a.go_live, rtmpUrl: a.rtmp_url, videoBitrateKbps: a.video_bitrate_kbps,
+    });
+    spawnCli(['live-run', '--id', job.id], `live/${job.id}.runner.log`);
+    await new Promise((r) => setTimeout(r, 2000));
+    return liveStatus(job.id);
+  });
+
+tool('tiktok_live_status', 'Trạng thái phiên live (state, runner, dòng thống kê ffmpeg mới nhất). Bỏ trống id = liệt kê tất cả.',
+  { id: z.string().optional(), active_only: z.boolean().optional() },
+  async (a) => (a.id ? liveStatus(a.id) : listLives({ active: a.active_only })));
+
+tool('tiktok_live_stop', 'Dừng (hoặc huỷ lịch) một phiên live: dừng ffmpeg và bấm End LIVE.', { id: z.string() },
+  async (a) => requestStop(a.id));
+
+// Phiên live hẹn giờ mà runner mất (container restart) thì chạy lại runner.
+for (const j of listLives({ active: true })) {
+  if (j.state === 'scheduled' && !j.runnerAlive) spawnCli(['live-run', '--id', j.id], `live/${j.id}.runner.log`);
+}
 
 // Container restart làm mất worker; còn bài chờ thì bật lại.
 if (process.env.TIKTOK_AUTOSTART_WORKER !== '0') {

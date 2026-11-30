@@ -1,6 +1,6 @@
 ---
 name: upload-tiktok-mcp
-description: Tự động đăng video TikTok qua MCP server "tiktok" chạy headless trên server ChatWork, dùng session trình duyệt (đăng nhập quét QR hoặc import cookie), không cần máy người dùng bật. Có hẹn giờ đăng, kiểm tra session, nhiều tài khoản. Dùng khi người dùng muốn đăng bài/video TikTok, hẹn lịch đăng TikTok, đăng nhập/nhập cookie TikTok, hoặc kiểm tra bài hẹn giờ.
+description: Tự động đăng video và phát LIVE TikTok qua MCP server "tiktok" chạy headless trên server ChatWork, dùng session trình duyệt (đăng nhập quét QR hoặc import cookie), không cần máy người dùng bật. Có hẹn giờ đăng, phát LIVE từ file/playlist/luồng (hẹn giờ, tự dừng), nhiều tài khoản. Dùng khi người dùng muốn đăng bài/video TikTok, live TikTok, hẹn lịch đăng TikTok, đăng nhập/nhập cookie TikTok, hoặc kiểm tra bài hẹn giờ.
 ---
 
 # Đăng bài TikTok tự động (MCP `tiktok`)
@@ -78,6 +78,31 @@ tiktok_post_video {account, video, caption?, privacy?: public|friends|private,
 - `tiktok_list_accounts` xem `lastStatus`, `sessionExpires`. `tiktok_check_session` mở TikTok để xác nhận và
   **làm mới cookie** (mỗi lần chạy đều ghi lại cookie mới) — nên check định kỳ vài ngày một lần nếu ít đăng.
 - `logged_out` → đăng nhập lại (bước 1).
+
+### 5. Phát TikTok LIVE từ server
+Runner nền (bọc reap-run) dùng ffmpeg đẩy RTMP tới TikTok; máy người dùng tắt vẫn live. Cần `ffmpeg`/`ffprobe`
+(`/opt/shared/bin`, bản static; đổi bằng `FFMPEG_PATH`/`FFPROBE_PATH`).
+- **Điều kiện**: tài khoản phải được TikTok cấp quyền LIVE Producer/stream key (thường ≥1000 follower, đủ 18 tuổi,
+  tuỳ khu vực). Không có quyền thì `tiktok_live_stream_key` báo lỗi kèm ảnh debug.
+- `tiktok_live_stream_key {account}`: kiểm tra quyền, lấy server URL + key ở `livecenter.tiktok.com/producer`,
+  lưu `.data/live/keys/` (600), chỉ trả key dạng che. **Không in key đầy đủ ra chat.**
+- `tiktok_live_start {account, source, loop?, duration_minutes?, start_at?, orientation?, title?, go_live?, rtmp_url?, video_bitrate_kbps?}`
+  - `source`: file, mảng file (playlist), hoặc URL luồng `rtmp/rtsp/srt/m3u8/http` để tiếp sóng. YouTube cần
+    lấy URL m3u8 trước (yt-dlp), tool không tự lấy.
+  - File được **chuẩn hoá một lần** (720x1280 dọc hoặc 1280x720 ngang, 30fps, GOP 2s, thêm audio trống nếu thiếu)
+    ngay khi tạo phiên, kể cả khi hẹn giờ; lúc live chỉ copy luồng nên gần như không tốn CPU. Luồng URL thì
+    transcode trực tiếp và tự kết nối lại (tối đa 5 lần).
+  - `loop` mặc định true; `duration_minutes` để tự dừng; `go_live` (mặc định true) tự bấm Go LIVE khi Producer
+    nhận được luồng và End LIVE khi kết thúc. `rtmp_url` = push URL đầy đủ nếu người dùng có sẵn từ LIVE Studio/Producer.
+- `tiktok_live_status {id?}`: `state` lần lượt là preparing, scheduled, starting, streaming, live, stopping, rồi kết thúc
+  bằng ended, error hoặc cancelled. Kèm `lastStats` (dòng thống kê ffmpeg), `goLiveResult.debug` (ảnh Producer sau khi
+  bấm Go LIVE: luôn Read để xác nhận đã lên sóng).
+- `tiktok_live_stop {id}`: dừng ffmpeg + End LIVE, hoặc huỷ lịch.
+- Phiên hẹn giờ mà runner mất do container restart thì MCP server tự chạy lại khi khởi động.
+- Test không cần TikTok: env `TIKTOK_LIVE_OUTPUT=/tmp/x.flv` để ghi ra file thay vì RTMP, bỏ qua Go LIVE.
+- **Lần đầu với tài khoản thật**: chạy `tiktok_live_start` với `duration_minutes: 3`, `title` rõ ràng, theo dõi
+  status + ảnh debug; selector Producer chưa được kiểm chứng với tài khoản thật, sửa trong `src/live.mjs`
+  (`openProducer`, `fetchStreamKey`, `goLive`, `endLive`).
 
 ## Xử lý lỗi
 - Mọi lỗi trong trình duyệt trả về `debug.screenshot` + `debug.html` trong `.data/debug/`. **Luôn Read ảnh** trước khi

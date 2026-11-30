@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { importSession, listAccounts, deleteSession } from './session.mjs';
 import { checkSession, uploadVideo, loginWithQr } from './tiktok.mjs';
 import { schedulePost, listJobs, cancelJob, runDue, worker, workerStatus } from './queue.mjs';
+import { getStreamKey, createLive, runLive, liveStatus, listLives, requestStop } from './live.mjs';
 
 const HELP = `Dùng: node src/cli.mjs <lệnh> [tuỳ chọn]
 
@@ -22,6 +23,14 @@ const HELP = `Dùng: node src/cli.mjs <lệnh> [tuỳ chọn]
   worker   [--interval 60]                        Chạy vòng lặp đăng job (bọc reap-run)
   worker-status
 
+  live-key   --account A [--title T]                 Lấy server URL + stream key ở LIVE Producer
+  live-start --account A --source F|URL [--source F2 ...] [--no-loop] [--duration PHÚT]
+             [--at ISO] [--orientation portrait|landscape] [--title T] [--no-go-live]
+             [--rtmp-url rtmp://.../key] [--bitrate 2500]  Tạo phiên live và chạy luôn (foreground)
+  live-run   --id ID                                 Chạy runner cho phiên đã tạo
+  lives      [--active]                              Danh sách phiên live
+  live-status --id ID | live-stop --id ID
+
 Luôn chạy qua /workspace/.toolchain/bin/reap-run khi lệnh có mở trình duyệt.`;
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -33,6 +42,9 @@ const { values: v } = parseArgs({
     'no-comment': { type: 'boolean' }, 'no-duet': { type: 'boolean' }, 'no-stitch': { type: 'boolean' },
     'dry-run': { type: 'boolean' }, at: { type: 'string' }, status: { type: 'string' },
     id: { type: 'string' }, interval: { type: 'string' },
+    source: { type: 'string', multiple: true }, 'no-loop': { type: 'boolean' }, duration: { type: 'string' },
+    orientation: { type: 'string' }, title: { type: 'string' }, 'no-go-live': { type: 'boolean' },
+    'rtmp-url': { type: 'string' }, bitrate: { type: 'string' }, active: { type: 'boolean' },
   },
 });
 
@@ -58,6 +70,21 @@ const run = {
   'run-due': () => runDue(),
   worker: () => worker({ intervalMs: (Number(v.interval) || 60) * 1000 }),
   'worker-status': () => workerStatus(),
+  'live-key': () => getStreamKey(v.account, { title: v.title }),
+  'live-start': async () => {
+    const job = createLive({
+      account: v.account, source: v.source?.length === 1 ? v.source[0] : v.source,
+      loop: !v['no-loop'], durationMinutes: v.duration ? Number(v.duration) : null, startAt: v.at,
+      orientation: v.orientation, title: v.title, goLive: !v['no-go-live'], rtmpUrl: v['rtmp-url'],
+      videoBitrateKbps: v.bitrate ? Number(v.bitrate) : undefined,
+    });
+    await runLive(job.id);
+    return liveStatus(job.id);
+  },
+  'live-run': async () => { await runLive(v.id); return liveStatus(v.id); },
+  lives: () => listLives({ active: v.active }),
+  'live-status': () => liveStatus(v.id),
+  'live-stop': () => requestStop(v.id),
 }[cmd];
 
 if (!run) {
